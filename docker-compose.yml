@@ -1,0 +1,48 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: paperio-backend
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - GOOGLE_AI_API_KEY=${GOOGLE_AI_API_KEY}
+      - DEFAULT_AI_PROVIDER=${DEFAULT_AI_PROVIDER:-anthropic}
+      - DEFAULT_MODEL=${DEFAULT_MODEL:-claude-sonnet-4-20250514}
+      - MAX_DEPTH=${MAX_DEPTH:-3}
+      - IMPORTANCE_THRESHOLD=${IMPORTANCE_THRESHOLD:-7}
+      - MAX_REFS_PER_PAPER=${MAX_REFS_PER_PAPER:-5}
+      - DATA_DIR=/app/data
+      - SQLITE_DB=/app/data/papers.db
+      - VECTORSTORE_URL=${VECTORSTORE_URL}
+      - EMBEDDING_SERVICE_URL=${EMBEDDING_SERVICE_URL}
+      - OLLAMA_URL=${OLLAMA_URL:-http://host.docker.internal:11434}
+    volumes:
+      - ./data:/app/data
+    networks:
+      - paperio-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_URL=http://localhost:${BACKEND_PORT:-8000}
+    container_name: paperio-frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - backend
+    networks:
+      - paperio-network
+    restart: unless-stopped
+
+networks:
+  paperio-network:
+    driver: bridge
